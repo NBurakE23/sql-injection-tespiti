@@ -63,6 +63,7 @@ Test setinde 6.163 sorgu var. Model, 5 katlı çapraz doğrulamadaki F1 değerin
 - `frontend/`: web arayüzü (tek HTML dosyası)
 - `data/`: veri setinin indirme bilgisi
 - `rapor/`: grafikler ve ekran görüntüleri
+- `SQL_Injection_Tespiti_Rapor.pdf`: proje raporu
 
 ## Notebook'ları çalıştırma
 

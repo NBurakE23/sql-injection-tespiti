@@ -15,7 +15,7 @@
       "roc_auc": 0.9982,
       "yanlis_alarm": 3.0,
       "kacan_saldiri": 31.0,
-      "test_suresi_sn": 0.1196
+      "test_suresi_sn": 0.1231
     },
     "Naive Bayes": {
       "accuracy": 0.9343,
@@ -25,7 +25,7 @@
       "roc_auc": 0.9963,
       "yanlis_alarm": 365.0,
       "kacan_saldiri": 40.0,
-      "test_suresi_sn": 0.1223
+      "test_suresi_sn": 0.1255
     },
     "Random Forest": {
       "accuracy": 0.9969,
@@ -35,7 +35,7 @@
       "roc_auc": 0.9994,
       "yanlis_alarm": 1.0,
       "kacan_saldiri": 18.0,
-      "test_suresi_sn": 0.1518
+      "test_suresi_sn": 0.154
     }
   },
   "sistem": {

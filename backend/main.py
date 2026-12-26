@@ -48,10 +48,10 @@ def tehlike_seviyesi(saldiri, olasilik, unsurlar):
     return "Yüksek" if ciddiyet == 2 or olasilik >= 0.9 else "Orta"
 
 
-@app.post("/api/analiz", summary="Tam analiz: model + kurallar, geçmişe kaydeder")
-def analiz(istek: Istek):
-    olasilik = float(MODEL.predict_proba([normalize(istek.sorgu)])[0, 1])
-    unsurlar = unsurlari_bul(istek.sorgu)
+def karar_ver(sorgu):
+    """Model ve kuralların ortak kararı. Hızlı kontrol de tam analiz de bunu kullanır, yani çelişmezler."""
+    olasilik = float(MODEL.predict_proba([normalize(sorgu)])[0, 1])
+    unsurlar = unsurlari_bul(sorgu)
     model_saldiri = olasilik >= ESIK
     kural_saldiri = any(u["guclu"] for u in unsurlar)
     saldiri = model_saldiri or kural_saldiri
@@ -61,7 +61,12 @@ def analiz(istek: Istek):
         kaynak = "kural"
     else:
         kaynak = "model"
+    return saldiri, olasilik, unsurlar, kaynak
 
+
+@app.post("/api/analiz", summary="Tam analiz: model + kurallar, geçmişe kaydeder")
+def analiz(istek: Istek):
+    saldiri, olasilik, unsurlar, kaynak = karar_ver(istek.sorgu)
     sonuc = {
         "zaman": datetime.now().isoformat(timespec="seconds"),
         "sorgu": istek.sorgu,
@@ -82,17 +87,18 @@ def analiz(istek: Istek):
     return sonuc
 
 
-@app.post("/api/hizli", summary="Hızlı ön kontrol: sadece kurallar, kaydetmez")
+@app.post("/api/hizli", summary="Yazarken yapılan kontrol: model + kurallar, kaydetmez")
 def hizli(istek: Istek):
     basla = time.perf_counter()
-    unsurlar = unsurlari_bul(istek.sorgu)
-    if any(u["guclu"] for u in unsurlar):
+    saldiri, olasilik, unsurlar, kaynak = karar_ver(istek.sorgu)
+    if saldiri:
         durum = "tehlikeli"
     elif unsurlar:
         durum = "supheli"
     else:
         durum = "temiz"
     return {"durum": durum, "unsurlar": [u["ad"] for u in unsurlar],
+            "olasilik": round(olasilik, 4), "karar_kaynagi": kaynak,
             "sure_ms": round((time.perf_counter() - basla) * 1000, 3)}
 
 

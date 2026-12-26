@@ -238,7 +238,11 @@ async function hizliKontrol() {
     const s = await gonder("hizli", sorgu);
     if (no !== istekNo) return; // daha yeni bir istek var, eskisini yok say
     const adlar = s.unsurlar.join(", ");
-    if (s.durum === "tehlikeli") durumYaz("tehlikeli", "Tehlikeli:", adlar, IKON.alarm);
+    if (s.durum === "tehlikeli") {
+      // Güçlü bir kural eşleşmediyse uyarının nedeni modeldir, bunu açıkça yaz.
+      const model = s.karar_kaynagi === "model" ? "Model saldırı olasılığını " + yuzde(s.olasilik) + " buldu" : "";
+      durumYaz("tehlikeli", "Tehlikeli:", [model, adlar].filter(Boolean).join(". Şüpheli unsurlar: "), IKON.alarm);
+    }
     else if (s.durum === "supheli") durumYaz("supheli", "Dikkat:", adlar, IKON.alarm);
     else durumYaz("temiz", "Bilinen bir saldırı kalıbı yok.", "", IKON.onay);
   } catch (h) {

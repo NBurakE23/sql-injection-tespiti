@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Injection Tespiti</title>
+<style>
+:root {
+  --zemin: #e9edf3; --kagit: #ffffff; --murekkep: #18233f; --soluk: #56607a; --cizgi: #c9d1de;
+  --mavi: #2447b8; --temiz: #1d7a4b; --supheli: #a86200; --tehlikeli: #c0263a;
+  --yazi: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+  --kod: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--zemin); color: var(--murekkep); font: 17px/1.55 var(--yazi); }
+h1, h2, p, table, ul { margin: 0; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--mavi); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header { background: var(--murekkep); color: #fff; }
+.ic { max-width: 1060px; margin: 0 auto; padding: 0 28px; }
+header .ic { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 40px; }
+.marka { font-weight: 700; font-size: 19px; padding: 18px 0; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+nav a { color: #c8d1ea; text-decoration: none; padding: 12px 16px 14px; border-radius: 6px 6px 0 0; }
+nav a:hover { color: #fff; }
+nav a[aria-current] { background: var(--zemin); color: var(--murekkep); font-weight: 600; }
+
+main.ic { padding-top: 44px; padding-bottom: 80px; }
+h1 { font-size: 34px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; margin-bottom: 8px; }
+h2 { font-size: 21px; line-height: 1.3; margin: 40px 0 14px; }
+.not { color: var(--soluk); max-width: 68ch; }
+.hata { margin-top: 16px; color: var(--tehlikeli); font-weight: 600; }
+.dugme { background: var(--mavi); color: #fff; border: 0; border-radius: 6px; padding: 13px 24px; font-weight: 600; }
+.dugme:hover { background: #1b3691; }
+.dugme:disabled { background: #8b95ad; cursor: default; }
+.ikincil { background: transparent; border: 1px solid #8b95ad; border-radius: 6px; padding: 9px 16px; }
+.ikincil:hover { background: #fff; }
+.kirmizi { background: var(--tehlikeli); }
+.kirmizi:hover { background: #991c2d; }
+
+/* Kontrol şeridi: girdinin durumuna göre renk ve desen değiştirir */
+.kontrol { --durum: #8b95ad; background: var(--kagit); border: 2px solid var(--durum); margin-top: 26px; }
+.kontrol[data-durum=temiz] { --durum: var(--temiz); }
+.kontrol[data-durum=supheli] { --durum: var(--supheli); }
+.kontrol[data-durum=tehlikeli] { --durum: var(--tehlikeli); }
+.kontrol textarea { display: block; width: 100%; min-height: 170px; padding: 22px; border: 0; resize: vertical;
+  background: transparent; font: 20px/1.6 var(--kod); }
+.kontrol textarea:focus { outline: none; }
+.kontrol:focus-within { outline: 3px solid var(--mavi); outline-offset: 3px; }
+.serit { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 22px; color: #fff; background: var(--durum); }
+.serit svg { width: 28px; height: 28px; flex: none; }
+.serit strong { font-weight: 700; }
+.kontrol[data-durum=tehlikeli] .serit { background: repeating-linear-gradient(-45deg, #c0263a 0 22px, #a81d30 22px 44px); }
+.titre { animation: titre .45s; }
+@keyframes titre { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.eylem { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 22px; }
+.ornekler { display: flex; flex-wrap: wrap; gap: 10px; }
+.ornekler button { background: var(--kagit); border: 1px solid var(--cizgi); border-radius: 4px; padding: 7px 12px; font: 14px/1.4 var(--kod); }
+.ornekler button:hover { border-color: var(--mavi); }
+
+/* Sonuç */
+.karar { --durum: var(--temiz); border-left: 14px solid var(--durum); background: var(--kagit); padding: 26px 30px; }
+.karar.saldiri { --durum: var(--tehlikeli); }
+.karar h1 { color: var(--durum); margin: 0 0 4px; }
+.sorgu { font: 20px/1.9 var(--kod); overflow-wrap: anywhere; white-space: pre-wrap; margin-top: 20px; max-height: 320px; overflow: auto; }
+mark { background: #ffd9dd; color: inherit; border-bottom: 3px solid var(--tehlikeli); padding: 2px 0; }
+.olcumler { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 48px; margin-top: 30px; }
+.olcumler h2 { margin: 0 0 6px; }
+.buyuk { font-size: 40px; font-weight: 700; line-height: 1.15; }
+.olcek { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--soluk); }
+.olcek li { border-top: 10px solid var(--cizgi); padding-top: 6px; }
+.olcek li.dolu { border-color: var(--renk); }
+.olcek li.secili { color: var(--murekkep); font-weight: 700; }
+
+.tablo { overflow-x: auto; background: var(--kagit); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--cizgi); vertical-align: top; }
+th { font-weight: 600; color: var(--soluk); font-size: 15px; }
+td.sayi, th.sayi { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.kazanan td { font-weight: 700; background: #eaf0fd; }
+code { font: 15px/1.5 var(--kod); overflow-wrap: anywhere; }
+
+/* Grafik */
+.grafik { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px 36px; background: var(--kagit); padding: 26px; }
+.grafik h3 { margin: 0 0 10px; font-size: 16px; }
+.cubuk { display: grid; grid-template-columns: 1fr 62px; align-items: center; gap: 0 8px; font-size: 14px; margin-bottom: 9px; }
+.cubuk span { grid-column: 1 / -1; color: var(--soluk); }
+.cubuk i { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; }
+.cubuk b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.neden { background: var(--kagit); border-left: 14px solid var(--mavi); padding: 24px 30px; margin-top: 26px; }
+.neden h2 { margin: 0 0 6px; font-size: 25px; }
+.neden ul { padding-left: 20px; max-width: 72ch; }
+
+/* Geçmiş */
+.araclar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 26px 0 18px; }
+.araclar input[type=search] { flex: 1 1 260px; padding: 10px 14px; border: 1px solid #8b95ad; border-radius: 6px; background: var(--kagit); }
+.suzgec { display: flex; border: 1px solid #8b95ad; border-radius: 6px; overflow: hidden; }
+.suzgec button { border: 0; background: var(--kagit); padding: 10px 16px; }
+.suzgec button[aria-pressed=true] { background: var(--murekkep); color: #fff; }
+.suzgec button:focus-visible { outline-offset: -3px; }
+.satir { background: none; border: 0; padding: 0; text-align: left; font: 15px/1.5 var(--kod); color: var(--mavi); overflow-wrap: anywhere; }
+.satir:hover { text-decoration: underline; }
+.rozet { font-weight: 700; white-space: nowrap; color: var(--temiz); }
+.rozet.saldiri { color: var(--tehlikeli); }
+.bos { background: var(--kagit); padding: 34px 30px; }
+.bos p { margin-bottom: 16px; }
+dialog { border: 0; border-radius: 8px; padding: 28px 30px; max-width: 440px; color: var(--murekkep); }
+dialog::backdrop { background: rgb(24 35 63 / .55); }
+dialog h2 { margin: 0 0 8px; }
+dialog .eylem { justify-content: flex-end; }
+
+@media (max-width: 760px) {
+  .ic { padding: 0 18px; }
+  .marka { padding-bottom: 4px; }
+  nav a { padding: 10px 12px; font-size: 15px; }
+  h1 { font-size: 27px; }
+  .olcumler, .grafik { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .titre { animation: none; } }
+</style>
+</head>
+<body>
+<header><div class="ic">
+  <div class="marka">SQL Injection Tespiti</div>
+  <nav aria-label="Ekranlar">
+    <a href="#girdi">Girdi analizi</a>
+    <a href="#sonuc">Analiz sonucu</a>
+    <a href="#performans">Model performansı</a>
+    <a href="#gecmis">Analiz geçmişi</a>
+  </nav>
+</div></header>
+
+<main class="ic">
+  <section id="ekran-girdi">
+    <h1>Kontrol edilecek sorguyu yaz</h1>
+    <p class="not">Yazdıkça hızlı ön kontrol yapılır. Modelin kararını görmek için tam analizi başlat.</p>
+    <div class="kontrol" id="kontrol" data-durum="bekliyor">
+      <textarea id="sorgu" maxlength="10000" spellcheck="false" autocapitalize="off" autocomplete="off"
+        aria-label="Sorgu" placeholder="Örneğin: ' OR 1=1 --"></textarea>
+      <div class="serit" role="status"><span id="ikon" style="display:flex"></span><span id="durum"></span></div>
+    </div>
+    <div class="eylem"><button class="dugme" id="baslat" disabled>Tam analizi başlat</button></div>
+    <p class="hata" id="girdi-hata" role="alert" hidden></p>
+    <h2>Hazır örnekler</h2>
+    <div class="ornekler" id="ornekler"></div>
+  </section>
+
+  <section id="ekran-sonuc" hidden></section>
+  <section id="ekran-performans" hidden></section>
+
+  <section id="ekran-gecmis" hidden>
+    <h1>Analiz geçmişi</h1>
+    <p class="not">Ayrıntısını görmek için bir sorguya tıkla.</p>
+    <div class="araclar">
+      <input type="search" id="ara" placeholder="Sorgularda ara" aria-label="Sorgularda ara">
+      <div class="suzgec" id="suzgec" role="group" aria-label="Sonuç türü">
+        <button data-tur="hepsi" aria-pressed="true">Hepsi</button>
+        <button data-tur="saldiri" aria-pressed="false">Saldırı</button>
+        <button data-tur="normal" aria-pressed="false">Normal</button>
+      </div>
+      <button class="ikincil" id="temizle">Geçmişi temizle</button>
+    </div>
+    <p class="hata" id="gecmis-hata" role="alert" hidden></p>
+    <div id="liste"></div>
+  </section>
+</main>
+
+<dialog id="onay">
+  <h2>Geçmiş temizlensin mi?</h2>
+  <p>Bütün kayıtlar silinir ve geri getirilemez.</p>
+  <div class="eylem">
+    <button class="ikincil" id="vazgec">Vazgeç</button>
+    <button class="dugme kirmizi" id="sil">Geçmişi temizle</button>
+  </div>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const RENKLER = ["#257de0", "#f47230", "#00b894"];
+const SEVIYELER = ["Yok", "Düşük", "Orta", "Yüksek", "Kritik"];
+const SEVIYE_RENK = ["#1d7a4b", "#1d7a4b", "#a86200", "#c0263a", "#7d1022"];
+const ORNEKLER = ["' OR 1=1 --", "1 UNION SELECT username, password FROM users", "1; DROP TABLE users", "ahmet@gmail.com", "O'Brien"];
+const IKON = {
+  onay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>',
+  alarm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2 21h20zM12 10v5M12 18v.01"/></svg>',
+};
+let sonSonuc = null;
+
+// Metni sayfaya güvenli ekler: kullanıcı girdisi HTML olarak yorumlanmaz.
+function el(etiket, ozellik = {}, ...cocuklar) {
+  const e = Object.assign(document.createElement(etiket), ozellik);
+  e.append(...cocuklar);
+  return e;
+}
+const yuzde = (x) => "%" + (x * 100).toFixed(1).replace(".", ",");
+const ondalik = (x) => x.toFixed(4).replace(".", ",");
+const tarih = (z) => new Date(z).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" });
+
+async function api(yol, secenek = {}) {
+  let cevap;
+  try {
+    cevap = await fetch("/api/" + yol, secenek);
+  } catch {
+    throw new Error("Servise ulaşılamıyor. Terminalde uvicorn komutunun çalıştığını kontrol et.");
+  }
+  if (!cevap.ok) throw new Error("Servis hata verdi (kod " + cevap.status + ").");
+  return cevap.json();
+}
+const gonder = (yol, sorgu) => api(yol, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sorgu }),
+});
+function hataGoster(id, hata) {
+  $(id).textContent = hata ? hata.message : "";
+  $(id).hidden = !hata;
+}
+
+/* ---------- 1. Girdi analizi ---------- */
+let zamanlayici, istekNo = 0;
+function durumYaz(durum, baslik, ayrinti, ikon) {
+  const kutu = $("kontrol"), onceki = kutu.dataset.durum;
+  kutu.dataset.durum = durum;
+  $("ikon").innerHTML = ikon || "";
+  $("durum").replaceChildren(el("strong", { textContent: baslik }), ayrinti ? " " + ayrinti : "");
+  if (durum === "tehlikeli" && onceki !== "tehlikeli") {
+    kutu.classList.remove("titre");
+    void kutu.offsetWidth;
+    kutu.classList.add("titre");
+  }
+}
+async function hizliKontrol() {
+  const sorgu = $("sorgu").value, no = ++istekNo;
+  $("baslat").disabled = !sorgu.trim();
+  if (!sorgu.trim()) return durumYaz("bekliyor", "Yazmanı bekliyor.");
+  try {
+    const s = await gonder("hizli", sorgu);
+    if (no !== istekNo) return; // daha yeni bir istek var, eskisini yok say
+    const adlar = s.unsurlar.join(", ");
+    if (s.durum === "tehlikeli") durumYaz("tehlikeli", "Tehlikeli:", adlar, IKON.alarm);
+    else if (s.durum === "supheli") durumYaz("supheli", "Dikkat:", adlar, IKON.alarm);
+    else durumYaz("temiz", "Bilinen bir saldırı kalıbı yok.", "", IKON.onay);
+  } catch (h) {
+    if (no === istekNo) durumYaz("bekliyor", h.message);
+  }
+}
+$("sorgu").addEventListener("input", () => {
+  $("baslat").disabled = !$("sorgu").value.trim();
+  clearTimeout(zamanlayici);
+  zamanlayici = setTimeout(hizliKontrol, 200);
+});
+$("baslat").addEventListener("click", async () => {
+  const dugme = $("baslat");
+  dugme.disabled = true;
+  dugme.textContent = "Analiz ediliyor";
+  hataGoster("girdi-hata");
+  try {
+    sonSonuc = await gonder("analiz", $("sorgu").value);
+    location.hash = "sonuc";
+  } catch (h) {
+    hataGoster("girdi-hata", h);
+  }
+  dugme.disabled = false;
+  dugme.textContent = "Tam analizi başlat";
+});
+for (const o of ORNEKLER) {
+  $("ornekler").append(el("button", { textContent: o, onclick: () => { $("sorgu").value = o; hizliKontrol(); $("sorgu").focus(); } }));
+}
+
+/* ---------- 2. Analiz sonucu ---------- */
+// Şüpheli parçaları asıl sorguda bulur (servis boşlukları sadeleştirdiği için esnek arar).
+function isaretle(sorgu, unsurlar) {
+  const aralik = [];
+  for (const u of unsurlar) {
+    const kacis = (c) => "\\s*" + c.replace(/[.*+?^${}()|[\]\\\/]/, "\\$&") + "\\s*";
+    const desen = [...u.parca].map((c) => c === " " ? "\\s+" : /[\p{L}\p{N}_]/u.test(c) ? c : kacis(c)).join("");
+    const m = new RegExp(desen, "iu").exec(sorgu);
+    if (!m) continue;
+    const bas = m.index + (m[0].length - m[0].trimStart().length);
+    aralik.push([bas, bas + m[0].trim().length]);
+  }
+  aralik.sort((a, b) => a[0] - b[0]);
+  const parcalar = [];
+  let son = 0;
+  for (const [b, s] of aralik) {
+    if (s <= son) continue;
+    const bas = Math.max(b, son);
+    parcalar.push(sorgu.slice(son, bas), el("mark", { textContent: sorgu.slice(bas, s) }));
+    son = s;
+  }
+  parcalar.push(sorgu.slice(son));
+  return parcalar;
+}
+function guvenAciklamasi(s) {
+  if (s.karar_kaynagi === "kural")
+    return "Model bu sorguya düşük saldırı olasılığı verdi. Saldırı kararını bilinen kalıpları tanıyan kurallar verdi.";
+  if (s.karar_kaynagi === "model ve kural") return "Model ve kurallar aynı sonuca vardı.";
+  return s.saldiri ? "Kararı model verdi, güçlü bir kural eşleşmedi." : "Model sorguyu normal buldu, güçlü bir kural da eşleşmedi.";
+}
+function sonucCiz() {
+  const alan = $("ekran-sonuc"), s = sonSonuc;
+  if (!s) {
+    const git = el("button", { className: "dugme", textContent: "Sorgu yaz", onclick: () => { location.hash = "girdi"; } });
+    return alan.replaceChildren(el("h1", { textContent: "Analiz sonucu" }),
+      el("div", { className: "bos" }, el("p", { textContent: "Henüz bir sorgu analiz etmedin." }), git));
+  }
+  const sira = SEVIYELER.indexOf(s.tehlike);
+  const olcek = el("ul", { className: "olcek" }, ...SEVIYELER.map((ad, i) =>
+    el("li", { textContent: ad, className: (i <= sira ? "dolu " : "") + (i === sira ? "secili" : "") })));
+  olcek.style.setProperty("--renk", SEVIYE_RENK[sira]);
+
+  const unsurlar = s.unsurlar.length
+    ? el("div", { className: "tablo" }, el("table", {},
+        el("thead", {}, el("tr", {}, ...["Unsur", "Bulunan parça", "Neden şüpheli?"].map((t) => el("th", { textContent: t })))),
+        el("tbody", {}, ...s.unsurlar.map((u) => el("tr", {},
+          el("td", {}, el("strong", { textContent: u.ad })), el("td", {}, el("code", { textContent: u.parca })),
+          el("td", { textContent: u.aciklama }))))))
+    : el("p", { className: "not", textContent: s.saldiri
+        ? "Bilinen bir kalıp eşleşmedi. Karar, modelin sorgunun genel yapısında gördüğü benzerliğe dayanıyor."
+        : "Sorguda şüpheli bir unsur bulunmadı." });
+
+  alan.replaceChildren(
+    el("div", { className: "karar" + (s.saldiri ? " saldiri" : "") },
+      el("h1", { textContent: s.saldiri ? "SQL Injection saldırısı var" : "Saldırı yok" }),
+      el("p", { className: "not", textContent: tarih(s.zaman) + " tarihinde analiz edildi" }),
+      el("div", { className: "sorgu" }, ...isaretle(s.sorgu, s.unsurlar))),
+    el("div", { className: "olcumler" },
+      el("div", {}, el("h2", { textContent: "Modelin güveni" }), el("div", { className: "buyuk", textContent: yuzde(s.guven) }),
+        el("p", { className: "not", textContent: guvenAciklamasi(s) })),
+      el("div", {}, el("h2", { textContent: "Tehlike seviyesi" }), el("div", { className: "buyuk", textContent: s.tehlike }), olcek)),
+    el("h2", { textContent: "Şüpheli unsurlar" }), unsurlar,
+    el("div", { className: "eylem" }, el("button", { className: "dugme", textContent: "Yeni sorgu yaz",
+      onclick: () => { $("sorgu").value = ""; hizliKontrol(); location.hash = "girdi"; } })));
+}
+
+/* ---------- 3. Model performansı ---------- */
+function tabloYap(basliklar, satirlar, kazanan) {
+  return el("div", { className: "tablo" }, el("table", {},
+    el("thead", {}, el("tr", {}, ...basliklar.map((t, i) => el("th", { textContent: t, className: i ? "sayi" : "" })))),
+    el("tbody", {}, ...satirlar.map((s) => el("tr", { className: s[0] === kazanan ? "kazanan" : "" },
+      ...s.map((d, i) => el("td", { textContent: d, className: i ? "sayi" : "" })))))));
+}
+async function performansCiz() {
+  const alan = $("ekran-performans");
+  let v;
+  try { v = await api("modeller"); }
+  catch (h) { return alan.replaceChildren(el("h1", { textContent: "Model performansı" }), el("p", { className: "hata", textContent: h.message })); }
+  const adlar = Object.keys(v.modeller), b = v.en_iyi, m = v.modeller;
+  const enAz = (k) => adlar.every((a) => m[b][k] <= m[a][k]);
+  const ikinci = adlar.filter((a) => a !== b).sort((x, y) => v.cv_f1[y] - v.cv_f1[x])[0];
+
+  const nedenler = [`Seçim ölçütü: ${v.secim_olcutu}. ${b} ${ondalik(v.cv_f1[b])}, en yakın rakibi ${ikinci} ${ondalik(v.cv_f1[ikinci])} aldı.`];
+  if (enAz("kacan_saldiri")) nedenler.push(`Testte en az saldırıyı kaçıran model: ${m[b].kacan_saldiri} adet.`);
+  if (enAz("yanlis_alarm")) nedenler.push(`En az yanlış alarm veren model: ${m[b].yanlis_alarm} adet.`);
+  nedenler.push("Veri dengesiz olduğu için accuracy yerine F1 kullanıldı. F1, kaçan saldırıları ve yanlış alarmları birlikte hesaba katar.");
+
+  const paneller = [["accuracy", "Accuracy"], ["precision", "Precision"], ["recall", "Recall"], ["f1", "F1"],
+    ["kacan_saldiri", "Kaçan saldırı (az olan iyi)"], ["yanlis_alarm", "Yanlış alarm (az olan iyi)"]].map(([k, baslik]) => {
+      const adet = k === "kacan_saldiri" || k === "yanlis_alarm";
+      const ust = adet ? Math.max(1, ...adlar.map((a) => m[a][k])) : 1;
+      return el("div", {}, el("h3", { textContent: baslik }), ...adlar.map((a, i) => {
+        const c = el("i");
+        c.style.width = (m[a][k] / ust * 100) + "%";
+        c.style.background = RENKLER[i % 3];
+        return el("div", { className: "cubuk" }, el("span", { textContent: a }), c, el("b", { textContent: adet ? m[a][k] : ondalik(m[a][k]) }));
+      }));
+    });
+
+  const sistem = v.sistem ? [el("h2", { textContent: "Model ve kurallar birlikte" }),
+    el("p", { className: "not", style: "margin-bottom:14px", textContent: "Site son kararı model ile kuralları birleştirerek verir. Kurallar, modelin testteki hataları görüldükten sonra yazıldığı için birleşik sonuç biraz iyimser olabilir." }),
+    tabloYap(["Yöntem", "Precision", "Recall", "F1", "Kaçan saldırı", "Yanlış alarm"], Object.entries(v.sistem).map(([ad, s]) =>
+      [ad, ondalik(s.precision), ondalik(s.recall), ondalik(s.f1), s.kacan_saldiri, s.yanlis_alarm]))] : [];
+
+  alan.replaceChildren(
+    el("h1", { textContent: "Model performansı" }),
+    el("p", { className: "not", textContent: `${adlar.length} model aynı eğitim verisiyle eğitildi ve daha önce görmedikleri aynı test verisiyle ölçüldü.` }),
+    el("div", { className: "neden" }, el("h2", { textContent: "En iyi model: " + b }), el("ul", {}, ...nedenler.map((n) => el("li", { textContent: n })))),
+    el("h2", { textContent: "Karşılaştırma tablosu" }),
+    tabloYap(["Model", "Accuracy", "Precision", "Recall", "F1", "ROC AUC", "Kaçan saldırı", "Yanlış alarm"], adlar.map((a) =>
+      [a, ondalik(m[a].accuracy), ondalik(m[a].precision), ondalik(m[a].recall), ondalik(m[a].f1), ondalik(m[a].roc_auc), m[a].kacan_saldiri, m[a].yanlis_alarm]), b),
+    el("h2", { textContent: "Karşılaştırma grafiği" }), el("div", { className: "grafik" }, ...paneller), ...sistem);
+}
+
+/* ---------- 4. Analiz geçmişi ---------- */
+let tur = "hepsi", aramaZamani, gecmisNo = 0;
+async function gecmisCiz() {
+  const ara = $("ara").value, no = ++gecmisNo;
+  let kayitlar;
+  try {
+    kayitlar = await api("gecmis?" + new URLSearchParams({ ara, sonuc: tur }));
+    if (no !== gecmisNo) return;
+    hataGoster("gecmis-hata");
+  } catch (h) { return hataGoster("gecmis-hata", h); }
+  $("temizle").disabled = !kayitlar.length && !ara && tur === "hepsi";
+  if (!kayitlar.length) {
+    return $("liste").replaceChildren(el("div", { className: "bos", textContent: ara || tur !== "hepsi"
+      ? "Bu arama ve filtreye uyan kayıt yok." : "Geçmiş boş. Bir sorgu analiz ettiğinde burada görünür." }));
+  }
+  $("liste").replaceChildren(el("p", { className: "not", style: "margin-bottom:10px", textContent: kayitlar.length + " kayıt" }),
+    el("div", { className: "tablo" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...["Tarih", "Sorgu", "Sonuç", "Tehlike", "Güven"].map((t) => el("th", { textContent: t })))),
+      el("tbody", {}, ...kayitlar.map((k) => el("tr", {},
+        el("td", { textContent: tarih(k.zaman), style: "white-space:nowrap" }),
+        el("td", {}, el("button", { className: "satir", textContent: k.sorgu.length > 140 ? k.sorgu.slice(0, 140) + "…" : k.sorgu,
+          onclick: () => { sonSonuc = k; location.hash = "sonuc"; } })),
+        el("td", {}, el("span", { className: "rozet" + (k.saldiri ? " saldiri" : ""), textContent: k.saldiri ? "Saldırı" : "Normal" })),
+        el("td", { textContent: k.tehlike }), el("td", { textContent: yuzde(k.guven) })))))));
+}
+$("ara").addEventListener("input", () => { clearTimeout(aramaZamani); aramaZamani = setTimeout(gecmisCiz, 200); });
+$("suzgec").addEventListener("click", (o) => {
+  if (!o.target.dataset.tur) return;
+  tur = o.target.dataset.tur;
+  for (const d of $("suzgec").children) d.setAttribute("aria-pressed", d === o.target);
+  gecmisCiz();
+});
+$("temizle").addEventListener("click", () => $("onay").showModal());
+$("vazgec").addEventListener("click", () => $("onay").close());
+$("sil").addEventListener("click", async () => {
+  $("onay").close();
+  try { await api("gecmis", { method: "DELETE" }); sonSonuc = null; gecmisCiz(); }
+  catch (h) { hataGoster("gecmis-hata", h); }
+});
+
+/* ---------- Ekran geçişi ---------- */
+const CIZ = { girdi: hizliKontrol, sonuc: sonucCiz, performans: performansCiz, gecmis: gecmisCiz };
+function ekranAc() {
+  const ad = location.hash.slice(1) in CIZ ? location.hash.slice(1) : "girdi";
+  for (const e of Object.keys(CIZ)) $("ekran-" + e).hidden = e !== ad;
+  for (const a of document.querySelectorAll("nav a")) a.hash === "#" + ad ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  CIZ[ad]();
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", ekranAc);
+ekranAc();
+</script>
+</body>
+</html>

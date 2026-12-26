@@ -1,0 +1,64 @@
+{
+  "en_iyi": "Random Forest",
+  "secim_olcutu": "5 katlı çapraz doğrulamada en yüksek ortalama F1",
+  "cv_f1": {
+    "Logistic Regression": 0.9954,
+    "Naive Bayes": 0.9159,
+    "Random Forest": 0.9964
+  },
+  "modeller": {
+    "Logistic Regression": {
+      "accuracy": 0.9945,
+      "precision": 0.9987,
+      "recall": 0.9863,
+      "f1": 0.9924,
+      "roc_auc": 0.9982,
+      "yanlis_alarm": 3.0,
+      "kacan_saldiri": 31.0,
+      "test_suresi_sn": 0.1196
+    },
+    "Naive Bayes": {
+      "accuracy": 0.9343,
+      "precision": 0.8589,
+      "recall": 0.9823,
+      "f1": 0.9165,
+      "roc_auc": 0.9963,
+      "yanlis_alarm": 365.0,
+      "kacan_saldiri": 40.0,
+      "test_suresi_sn": 0.1223
+    },
+    "Random Forest": {
+      "accuracy": 0.9969,
+      "precision": 0.9996,
+      "recall": 0.992,
+      "f1": 0.9958,
+      "roc_auc": 0.9994,
+      "yanlis_alarm": 1.0,
+      "kacan_saldiri": 18.0,
+      "test_suresi_sn": 0.1518
+    }
+  },
+  "sistem": {
+    "Sadece model": {
+      "precision": 0.9996,
+      "recall": 0.992,
+      "f1": 0.9958,
+      "yanlis_alarm": 1,
+      "kacan_saldiri": 18
+    },
+    "Sadece kurallar": {
+      "precision": 0.9965,
+      "recall": 0.5018,
+      "f1": 0.6675,
+      "yanlis_alarm": 4,
+      "kacan_saldiri": 1127
+    },
+    "Model + kurallar": {
+      "precision": 0.9978,
+      "recall": 0.9938,
+      "f1": 0.9958,
+      "yanlis_alarm": 5,
+      "kacan_saldiri": 14
+    }
+  }
+}
